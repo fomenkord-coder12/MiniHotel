@@ -1,0 +1,9 @@
+namespace MiniHotel.Models;
+public class RoomCategory { public int Id {get;set;} public string Name {get;set;}=""; }
+public class Room { public int Id {get;set;} public string Number {get;set;}=""; public int RoomCategoryId {get;set;} public RoomCategory? RoomCategory {get;set;} public string Category => RoomCategory?.Name ?? ""; public string Status {get;set;}="Свободно"; }
+public class Guest { public int Id {get;set;} public string FullName {get;set;}=""; public string Phone {get;set;}=""; public string PassportSeries {get;set;}=""; public string PassportNumber {get;set;}=""; public DateTime IssueDate {get;set;}=DateTime.Today; public string IssuedBy {get;set;}=""; }
+public class Tariff { public int Id {get;set;} public int RoomCategoryId {get;set;} public RoomCategory? RoomCategory {get;set;} public string Category => RoomCategory?.Name ?? ""; public string Name {get;set;}=""; public decimal DailyPrice {get;set;} }
+public class Booking { public int Id {get;set;} public int RoomId {get;set;} public int GuestId {get;set;} public int TariffId {get;set;} public DateTime Arrival {get;set;} public DateTime Departure {get;set;} public decimal DailyPrice {get;set;} public string Status {get;set;}="Забронировано"; public List<ServiceCharge> Charges {get;set;}=new(); public decimal CalculateTotal()=> (Departure.Date-Arrival.Date).Days*DailyPrice+Charges.Sum(c=>c.Quantity*c.UnitPrice); }
+public class Cleaning { public int Id {get;set;} public int RoomId {get;set;} public DateTime CreatedAt {get;set;} public DateTime? CompletedAt {get;set;} public string Status {get;set;}="Ожидает"; }
+public class ExtraService { public int Id {get;set;} public string Name {get;set;}=""; public decimal Price {get;set;} }
+public class ServiceCharge { public int Id {get;set;} public int BookingId {get;set;} public int ExtraServiceId {get;set;} public int Quantity {get;set;} public decimal UnitPrice {get;set;} }
