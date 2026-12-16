@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MiniHotel.Models;
@@ -21,7 +22,7 @@ public partial class MainViewModel : ObservableObject {
  public int FreeCount=>Rooms.Count(r=>r.Status=="Свободно"); public int OccupiedCount=>Rooms.Count(r=>r.Status=="Занято"); public int DirtyCount=>Rooms.Count(r=>r.Status=="Грязно");
  public MainViewModel(){Run(()=>{using var db=new HotelDbContext();db.Initialize();Refresh();});}
  private void Run(Action action){try{action();}catch(Exception e){MessageBox.Show(e.GetBaseException().Message,"Ошибка",MessageBoxButton.OK,MessageBoxImage.Warning);}}
- private void Refresh(){Rooms=catalog.Read<Room>().OrderBy(x=>x.Number).ToList(); Categories=catalog.Read<RoomCategory>(); Tariffs=catalog.Read<Tariff>(); Filter(); OnPropertyChanged(nameof(FreeCount));OnPropertyChanged(nameof(OccupiedCount));OnPropertyChanged(nameof(DirtyCount));}
+ private void Refresh(){RefreshOperations();Rooms=catalog.Read<Room>().OrderBy(x=>x.Number).ToList(); Categories=catalog.Read<RoomCategory>(); Tariffs=catalog.Read<Tariff>(); Filter(); OnPropertyChanged(nameof(FreeCount));OnPropertyChanged(nameof(OccupiedCount));OnPropertyChanged(nameof(DirtyCount));}
  private void Filter(){Guests=catalog.Read<Guest>().Where(x=>x.FullName.Contains(Search,StringComparison.OrdinalIgnoreCase)||x.Phone.Contains(Search)).ToList();}
  partial void OnSearchChanged(string value)=>Run(Filter);
  [RelayCommand] private void Navigate(string page){navigation.Navigate(page);CurrentPage=navigation.CurrentPage;SelectedRoom=null;}
@@ -30,4 +31,15 @@ public partial class MainViewModel : ObservableObject {
  [RelayCommand] private void Add(string kind)=>Edit(kind,false);
  [RelayCommand] private void Change(string kind)=>Edit(kind,true);
  [RelayCommand] private void Remove(string kind){Run(()=>{if(MessageBox.Show("Удалить выбранную запись?","Подтверждение",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;switch(kind){case "room" when SelectedRoom!=null:catalog.Delete<Room>(SelectedRoom.Id);break;case "category" when SelectedCategory!=null:catalog.Delete<RoomCategory>(SelectedCategory.Id);break;case "guest" when SelectedGuest!=null:catalog.Delete<Guest>(SelectedGuest.Id);break;case "tariff" when SelectedTariff!=null:catalog.Delete<Tariff>(SelectedTariff.Id);break;default:MessageBox.Show("Выберите запись.");break;}Refresh();});}
+ [ObservableProperty] private List<BookingRow> bookings=new();
+ [ObservableProperty] private List<CleaningRow> cleanings=new();
+ [ObservableProperty] private BookingRow? selectedBooking;
+ [ObservableProperty] private CleaningRow? selectedCleaning;
+ public record BookingRow(Booking Item,string Room,string Guest,string Tariff){public DateTime Arrival=>Item.Arrival;public DateTime Departure=>Item.Departure;public string Status=>Item.Status;public decimal Total=>Item.CalculateTotal();}
+ public record CleaningRow(Cleaning Item,string Room){public DateTime CreatedAt=>Item.CreatedAt;public DateTime? CompletedAt=>Item.CompletedAt;public string Status=>Item.Status;}
+ private void RefreshOperations(){using var db=new HotelDbContext();var rooms=db.Rooms.ToDictionary(x=>x.Id,x=>x.Number);var guests=db.Guests.ToDictionary(x=>x.Id,x=>x.FullName);var tariffs=db.Tariffs.ToDictionary(x=>x.Id,x=>x.Name);Bookings=db.Bookings.AsNoTracking().Include(x=>x.Charges).ToList().OrderByDescending(x=>x.Arrival).Select(x=>new BookingRow(x,rooms[x.RoomId],guests[x.GuestId],tariffs[x.TariffId])).ToList();Cleanings=db.Cleanings.AsNoTracking().ToList().OrderByDescending(x=>x.CreatedAt).Select(x=>new CleaningRow(x,rooms[x.RoomId])).ToList();}
+ [RelayCommand] private void EditBooking(string mode)=>Run(()=>{var b=mode=="edit"?SelectedBooking?.Item:null;if(mode=="edit"&&b==null){MessageBox.Show("Выберите бронирование.");return;}if(b!=null&&b.Status!="Забронировано")throw new Exception("Изменение доступно до заселения.");var editor=new Views.BookingEditor(b,Rooms,catalog.Read<Guest>(),Tariffs){Owner=Application.Current.MainWindow};if(editor.ShowDialog()==true)Refresh();});
+ [RelayCommand] private void BookingAction(string action)=>Run(()=>{if(SelectedBooking==null)throw new Exception("Выберите бронирование.");if(MessageBox.Show("Подтвердить действие?","Бронирование",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;new BookingService().Transition(SelectedBooking.Item.Id,action);Refresh();});
+ [RelayCommand] private void CompleteCleaning()=>Run(()=>{if(SelectedCleaning==null)throw new Exception("Выберите задание.");new CleaningService().Complete(SelectedCleaning.Item.Id);Refresh();});
+ [RelayCommand] private void GuestHistory()=>Run(()=>{if(SelectedGuest==null)throw new Exception("Выберите гостя.");var rows=Bookings.Where(x=>x.Item.GuestId==SelectedGuest.Id).Select(x=>$"{x.Room}: {x.Arrival:dd.MM.yyyy} — {x.Departure:dd.MM.yyyy}, {x.Status}");var text=string.Join("\n",rows);MessageBox.Show(text.Length==0?"История пуста.":text,"История проживания");});
 }
