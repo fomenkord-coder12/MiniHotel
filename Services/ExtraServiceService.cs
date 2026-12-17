@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using MiniHotel.Data;
 using MiniHotel.Models;
 namespace MiniHotel.Services;
-public class ExtraServiceService {
+public class ExtraServiceService : EntityCatalogService<ExtraService> {
  public void AddCharge(int bookingId,int serviceId,int quantity){
   using var db=new HotelDbContext(); using var tx=db.Database.BeginTransaction();
   var booking=db.Bookings.Find(bookingId)??throw new Exception("Бронирование не найдено.");

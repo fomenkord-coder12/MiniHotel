@@ -6,8 +6,4 @@ obj/
 *.db-wal
 *.db-shm
 
-*.db
-*.db-shm
-*.db-wal
-
 publish/
